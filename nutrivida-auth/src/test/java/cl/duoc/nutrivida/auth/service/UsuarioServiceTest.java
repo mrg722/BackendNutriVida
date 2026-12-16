@@ -72,6 +72,61 @@ class UsuarioServiceTest {
     }
 
     @Test
+    @DisplayName("Al crear rechazo una contraseña de menos de 8 caracteres")
+    void creacionConContrasenaCorta() {
+        UsuarioRequest peticion = new UsuarioRequest(
+                "Alguien", "alguien@nutrivida.cl", "clave", Rol.NUTRICIONISTA, true);
+
+        // El largo mínimo lo exijo en el servicio, así que el mensaje tiene que venir de acá.
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.crear(peticion));
+        assertEquals("La contraseña debe tener al menos 8 caracteres", error.getMessage());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Al crear acepto una contraseña de 8 caracteres o más")
+    void creacionConContrasenaDeLargoValido() {
+        when(encoder.encode("Clave123")).thenReturn("$2a$10$hashCreado");
+        when(repository.save(any(Usuario.class))).thenAnswer(l -> l.getArgument(0));
+
+        UsuarioResponse respuesta = service.crear(new UsuarioRequest(
+                "Alguien", "alguien@nutrivida.cl", "Clave123", Rol.NUTRICIONISTA, true));
+
+        assertEquals("alguien@nutrivida.cl", respuesta.correo());
+        // Guardo el hash, nunca la contraseña tal cual llegó.
+        verify(encoder).encode("Clave123");
+    }
+
+    @Test
+    @DisplayName("Editar mandando la contraseña vacía no falla y mantiene el hash guardado")
+    void edicionConContrasenaVaciaNoFalla() {
+        Usuario usuario = existente();
+        when(repository.findById(5L)).thenReturn(Optional.of(usuario));
+        when(repository.save(any(Usuario.class))).thenAnswer(l -> l.getArgument(0));
+
+        // Así es como el panel manda la contraseña cuando el administrador no la toca.
+        UsuarioResponse respuesta = service.actualizar(5L, new UsuarioRequest(
+                "Paciente Renombrado", "paciente@nutrivida.cl", "", Rol.PACIENTE, true));
+
+        assertEquals("Paciente Renombrado", respuesta.nombre());
+        assertEquals("$2a$10$hashOriginal", usuario.getPassword());
+        verify(encoder, never()).encode(anyString());
+    }
+
+    @Test
+    @DisplayName("Al editar rechazo una contraseña nueva de menos de 8 caracteres")
+    void edicionConContrasenaNuevaCorta() {
+        when(repository.findById(5L)).thenReturn(Optional.of(existente()));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.actualizar(5L, new UsuarioRequest(
+                        "Paciente", "paciente@nutrivida.cl", "clave", Rol.PACIENTE, true)));
+        assertEquals("La contraseña debe tener al menos 8 caracteres", error.getMessage());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("No permito dos usuarios con el mismo correo")
     void creacionConCorreoRepetido() {
         when(repository.existsByCorreoIgnoreCase("alguien@nutrivida.cl")).thenReturn(true);
