@@ -15,6 +15,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class UsuarioService {
 
+    // Largo mínimo de la contraseña: lo dejo acá porque la validación del DTO no distingue
+    // entre crear y editar, y al editar la cadena vacía tiene que poder llegar hasta este punto.
+    private static final int LARGO_MINIMO_PASSWORD = 8;
+
     private final UsuarioRepository repository;
     private final PasswordEncoder encoder;
 
@@ -46,6 +50,8 @@ public class UsuarioService {
         if (request.password() == null || request.password().isBlank()) {
             throw new IllegalArgumentException("La contraseña es obligatoria al crear un usuario");
         }
+        // Y además exijo el largo mínimo, que antes revisaba la anotación del DTO.
+        validarLargoPassword(request.password());
 
         String correo = request.correo().trim().toLowerCase();
         if (repository.existsByCorreoIgnoreCase(correo)) {
@@ -82,6 +88,8 @@ public class UsuarioService {
 
         // Si viene vacía dejo la contraseña anterior: así editar datos no obliga a cambiar la clave.
         if (request.password() != null && !request.password().isBlank()) {
+            // Pero si de verdad viene una contraseña nueva, le pido el mismo largo mínimo.
+            validarLargoPassword(request.password());
             usuario.setPassword(encoder.encode(request.password()));
         }
 
@@ -97,6 +105,14 @@ public class UsuarioService {
     private Usuario obtener(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado: " + id));
+    }
+
+    // Reviso el largo solo cuando ya sé que hay una contraseña que guardar.
+    private void validarLargoPassword(String password) {
+        if (password.length() < LARGO_MINIMO_PASSWORD) {
+            throw new IllegalArgumentException(
+                    "La contraseña debe tener al menos " + LARGO_MINIMO_PASSWORD + " caracteres");
+        }
     }
 
     // Compruebo el rol contra las constantes para que no entre un valor inventado a la base.

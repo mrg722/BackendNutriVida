@@ -18,8 +18,9 @@ public record UsuarioRequest(
         String correo,
 
         // En edición puede venir vacía para conservar la contraseña anterior.
-        @Size(min = 8, max = 72,
-                message = "La contraseña debe tener entre 8 y 72 caracteres")
+        // Por eso aquí solo limito el largo máximo: el mínimo de 8 lo exijo en el
+        // servicio, que es el único que sabe si estoy creando o editando.
+        @Size(max = 72, message = "La contraseña no puede superar los 72 caracteres")
         String password,
 
         @NotBlank(message = "El rol es obligatorio")
